@@ -1,0 +1,445 @@
+---
+title: "titanic"
+output: html_document
+---
+load necessary libraries
+```{r}
+library(tidyverse)
+library(caret)
+library(gridExtra)
+library(knitr)
+library(randomForest)
+library(pROC)
+```
+
+load dataset
+```{r}
+data <- read.csv('/Users/cathytukei/Documents/Data_Science_Foundations/titanic/titanic/data/full.csv')
+```
+structure of the dataset
+```{r}
+str(data)
+```
+
+```{r 1. Drop non-predictive/leakage columns}
+# 1. Drop non-predictive/leakage columns
+data <- data %>% select(-WikiId, -Name_wiki, -Hometown, -Boarded, -Name, 
+                        -Destination, -Lifeboat, -Body, -Class, 
+                        -Ticket, -PassengerId, -Cabin)
+```
+
+```{r}
+# 2. List all remaining column names to ensure no 'leakage' variables remain
+colnames(data)
+```
+
+```{r}
+# 2. Handle Age: Create Age_final from Age and Age_wiki
+data$Age_final <- ifelse(is.na(data$Age), data$Age_wiki, data$Age)
+```
+
+
+```{r}
+library(dplyr)
+
+# Remove Age and Age_wiki
+data <- data %>% 
+  select(-Age, -Age_wiki)
+
+# Confirm they are gone
+colnames(data)
+```
+
+```{r}
+# Check which columns have missing values
+colSums(is.na(data))
+```
+
+```{r}
+# Calculate the mode (most frequent value)
+mode_value <- names(sort(table(data$Survived), decreasing = TRUE))[1]
+
+# Apply the mode to missing values
+data$Survived[is.na(data$Survived)] <- mode_value
+
+# Ensure Survived is a factor for modeling
+data$Survived <- as.factor(data$Survived)
+
+# Verification: Should return 0
+sum(is.na(data$Survived))
+```
+
+```{r}
+# 3. Imputation
+# Median for continuous
+data$Age_final[is.na(data$Age_final)] <- median(data$Age_final, na.rm = TRUE)
+data$Fare[is.na(data$Fare)] <- median(data$Fare, na.rm = TRUE)
+
+# Mode for categorical (Embarked)
+get_mode <- function(v) {
+  uniqv <- unique(v)
+  uniqv[which.max(tabulate(match(v, uniqv)))]
+}
+# Clean Embarked: keep only C, Q, S and impute mode for others
+valid_ports <- c("C", "Q", "S")
+data$Embarked <- ifelse(data$Embarked %in% valid_ports, data$Embarked, get_mode(data$Embarked))
+
+# 4. Binning SibSp and Parch
+data <- data %>%
+  mutate(
+    Parch_Group = case_when(
+      Parch == 0 ~ "Solo",
+      Parch >= 1 & Parch <= 3 ~ "SmallFamily",
+      Parch >= 4 ~ "LargeFamily"
+    ),
+    SibSp_Group = case_when(
+      SibSp == 0 ~ "Solo",
+      SibSp >= 1 & SibSp <= 2 ~ "SmallGroup",
+      SibSp >= 3 ~ "LargeGroup"
+    )
+  )
+
+# Convert to factors
+data$Survived <- as.factor(data$Survived)
+data$Parch_Group <- as.factor(data$Parch_Group)
+data$SibSp_Group <- as.factor(data$SibSp_Group)
+data$Sex <- as.factor(data$Sex)
+data$Embarked <- as.factor(data$Embarked)
+```
+
+```{r}
+# Check which columns have missing values
+colSums(is.na(data))
+```
+
+```{r}
+library(dplyr)
+
+# Remove the original SibSp and Parch columns
+data <- data %>% 
+  select(-SibSp, -Parch)
+
+# Confirm the columns are gone
+colnames(data)
+```
+
+```{r}
+library(caret)
+
+# Log Transformation for Fare
+data$Fare_log <- log1p(data$Fare)
+
+# Split into Training and Testing sets (e.g., 80/20)
+set.seed(123)
+trainIndex <- createDataPartition(data$Survived, p = .8, list = FALSE)
+train_set <- data[trainIndex, ]
+test_set <- data[-trainIndex, ]
+
+# Upsampling the minority class (Survived)
+train_set_balanced <- upSample(x = train_set %>% select(-Survived),
+                               y = train_set$Survived,
+                               yname = "Survived")
+```
+
+```{r}
+# Logistic Regression
+log_model <- glm(Survived ~ Sex + Pclass + Age_final + Fare_log + 
+                 Embarked + Parch_Group + SibSp_Group, 
+                 data = train_set_balanced, family = "binomial")
+
+# Random Forest
+library(randomForest)
+rf_model <- randomForest(Survived ~ Sex + Pclass + Age_final + Fare_log + 
+                         Embarked + Parch_Group + SibSp_Group, 
+                         data = train_set_balanced, ntree = 500)
+```
+
+```{r}
+
+# --- 1. Logistic Regression Evaluation ---
+# Predict probabilities and convert to class (0 or 1)
+log_probs <- predict(log_model, newdata = test_set, type = "response")
+log_preds <- as.factor(ifelse(log_probs > 0.5, 1, 0))
+
+# Generate Confusion Matrix
+log_cm <- confusionMatrix(log_preds, test_set$Survived, positive = "1")
+print("Logistic Regression Performance:")
+print(log_cm)
+
+# --- 2. Random Forest Evaluation ---
+rf_preds <- predict(rf_model, newdata = test_set)
+
+# Generate Confusion Matrix
+rf_cm <- confusionMatrix(rf_preds, test_set$Survived, positive = "1")
+print("Random Forest Performance:")
+print(rf_cm)
+```
+
+```{r}
+# Calculate ROC for both models
+roc_log <- roc(test_set$Survived, log_probs)
+# For Random Forest, we need the probabilities for the '1' class
+rf_probs <- predict(rf_model, newdata = test_set, type = "prob")[,2]
+roc_rf <- roc(test_set$Survived, rf_probs)
+
+# Plot the curves
+plot(roc_log, col = "red", main = "ROC Curve Comparison")
+plot(roc_rf, col = "blue", add = TRUE)
+legend("bottomright", legend = c("Logistic Regression", "Random Forest"), 
+       col = c("red", "blue"), lwd = 2)
+
+# Print AUC values
+print(paste("Logistic AUC:", auc(roc_log)))
+print(paste("Random Forest AUC:", auc(roc_rf)))
+```
+
+```{r}
+library(ggplot2)
+
+# 1. Get importance data from the Random Forest model
+importance_data <- as.data.frame(importance(rf_model))
+importance_data$Feature <- rownames(importance_data)
+
+# 2. Create the plot
+ggplot(importance_data, aes(x = reorder(Feature, MeanDecreaseGini), y = MeanDecreaseGini)) +
+  geom_bar(stat = "identity", fill = "steelblue") +
+  coord_flip() +  # Makes the labels easier to read
+  labs(
+    title = "Feature Importance (Random Forest)",
+    subtitle = "Which attributes had the most predictive power?",
+    x = "Features",
+    y = "Importance (Mean Decrease Gini)"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+library(ggplot2)
+
+# Ensure Survived is a factor for correct coloring
+data$Survived <- as.factor(data$Survived)
+
+# Create the overlaid density plot
+ggplot(data, aes(x = Age_final, fill = Survived)) +
+  geom_density(alpha = 0.5) + # Alpha makes the colors transparent to see the overlap
+  scale_fill_manual(values = c("red", "green"), 
+                    labels = c("Died (0)", "Survived (1)")) +
+  labs(title = "Density Plot of Age by Survival Status",
+       subtitle = "Visualizing the relationship between passenger age and survival",
+       x = "Age (Years)",
+       y = "Density") +
+  theme_minimal()
+```
+
+```{r}
+library(ggplot2)
+
+# Ensure Survived is a factor
+data$Survived <- as.factor(data$Survived)
+
+# Overlaid Density Plot for Fare
+ggplot(data, aes(x = Fare, fill = Survived)) +
+  geom_density(alpha = 0.4) +
+  scale_fill_manual(values = c("red", "green"), 
+                    labels = c("Died (0)", "Survived (1)")) +
+  labs(title = "Density Plot of Fare by Survival Status",
+       x = "Fare (Ticket Price)",
+       y = "Density") +
+  theme_minimal()
+```
+
+```{r}
+# Overlaid Density Plot for Fare_log
+ggplot(data, aes(x = Fare_log, fill = Survived)) +
+  geom_density(alpha = 0.4) +
+  scale_fill_manual(values = c("red", "green"), 
+                    labels = c("Died (0)", "Survived (1)")) +
+  labs(title = "Density Plot of Log(Fare) by Survival Status",
+       subtitle = "Using log transformation to handle price skewness",
+       x = "Log(Fare + 1)",
+       y = "Density") +
+  theme_minimal()
+```
+
+```{r}
+library(ggplot2)
+library(patchwork) # To display plots together
+
+# Ensure variables are factors for proper discrete plotting
+data$Survived <- as.factor(data$Survived)
+data$Pclass <- as.factor(data$Pclass)
+
+# 1. Survival by Pclass
+p1 <- ggplot(data, aes(x = Pclass, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by Passenger Class", x = "Pclass", y = "Count") +
+  theme_minimal()
+
+# 2. Survival by Embarked
+p2 <- ggplot(data, aes(x = Embarked, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by Embarked Port", x = "Port", y = "Count") +
+  theme_minimal()
+
+# 3. Survival by Parch_Group (Binned)
+p3 <- ggplot(data, aes(x = Parch_Group, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by Parch Group", x = "Family Size (Parents/Children)", y = "Count") +
+  theme_minimal()
+
+# 4. Survival by SibSp_Group (Binned)
+p4 <- ggplot(data, aes(x = SibSp_Group, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by SibSp Group", x = "Group Size (Siblings/Spouses)", y = "Count") +
+  theme_minimal()
+
+# Combine plots into a grid for your report
+(p1 + p2) / (p3 + p4)
+```
+
+
+```{r}
+library(ggplot2)
+
+# 1. Survival by Parch_Group (Labels Rotated 90 Degrees)
+p3 <- ggplot(data, aes(x = Parch_Group, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by Parch Group", x = "Family Size", y = "Count") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+
+# 2. Survival by SibSp_Group (Labels Rotated 90 Degrees)
+p4 <- ggplot(data, aes(x = SibSp_Group, fill = Survived)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), labels = c("Died", "Survived")) +
+  labs(title = "Survival by SibSp Group", x = "Group Size", y = "Count") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+
+# Display the charts
+p3
+p4
+```
+
+```{r}
+library(ggplot2)
+
+# Ensure Survived is treated as a factor for discrete categories
+data$Survived <- as.factor(data$Survived)
+
+# Create the bar chart
+ggplot(data, aes(x = Survived, fill = Survived)) +
+  geom_bar() +
+  scale_fill_manual(values = c("#e41a1c", "#377eb8"), 
+                    labels = c("Died (0)", "Survived (1)")) +
+  labs(title = "Distribution of Survival Status",
+       subtitle = "Visualizing class imbalance in the final cleaned dataset",
+       x = "Survival Outcome",
+       y = "Number of Passengers") +
+  theme_minimal() +
+  # Add text labels on top of the bars to show exact counts
+  geom_text(stat = 'count', aes(label = ..count..), vjust = -0.5)
+```
+
+```{r}
+library(ggplot2)
+
+# 1. Create the data frame with your results
+kpi_results <- data.frame(
+  Model = c("Logistic Regression", "Random Forest"),
+  Precision = c(49.11, 52.22)
+)
+
+# 2. Generate the bar chart
+ggplot(kpi_results, aes(x = Model, y = Precision, fill = Model)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  # Add the 80% Target Line
+  geom_hline(yintercept = 80, linetype = "dashed", color = "red", size = 1.2) +
+  # Add label for the target line
+  annotate("text", x = 1.5, y = 85, label = "Target: 80% Precision", color = "red", fontface = "bold") +
+  # Formatting the chart
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 10)) +
+  scale_fill_manual(values = c("#377eb8", "#4daf4a")) +
+  labs(title = "Model Precision Comparison vs. Target",
+       subtitle = "Objective: Minimize False Positives (Incorrect Survival Predictions)",
+       x = "Model Type",
+       y = "Precision (Positive Predictive Value %)") +
+  theme_minimal() +
+  # Add percentage labels on top of the bars
+  geom_text(aes(label = paste0(Precision, "%")), vjust = -0.5, fontface = "bold")
+```
+
+```{r}
+# --- Step 1: Generate Predictions ---
+# Logistic Regression
+log_probs <- predict(log_model, newdata = test_set, type = "response")
+log_preds <- as.factor(ifelse(log_probs > 0.5, 1, 0))
+
+# Random Forest
+rf_preds <- predict(rf_model, newdata = test_set)
+
+# --- Step 2: Custom Function to Plot Labeled Confusion Matrix ---
+plot_custom_cm <- function(cm, model_name) {
+  # Extract table and add descriptive labels
+  tbl <- as.data.frame(cm$table)
+  
+  # Create a new column with labels based on Prediction vs Reference
+  tbl$Label <- ifelse(tbl$Prediction == 1 & tbl$Reference == 1, "True Positive (TP)",
+                ifelse(tbl$Prediction == 1 & tbl$Reference == 0, "False Positive (FP)",
+                ifelse(tbl$Prediction == 0 & tbl$Reference == 0, "True Negative (TN)", 
+                                                                "False Negative (FN)")))
+  
+  # Print text summary for the report
+  cat("\n---", model_name, "Summary ---\n")
+  for(i in 1:nrow(tbl)) {
+    cat(tbl$Label[i], ": ", tbl$Freq[i], "\n")
+  }
+}
+
+# --- Step 3: Run and Display Results ---
+library(caret)
+
+# Logistic Regression Matrix
+cm_logistic <- confusionMatrix(log_preds, as.factor(test_set$Survived), positive = "1")
+plot_custom_cm(cm_logistic, "Logistic Regression")
+
+# Random Forest Matrix
+cm_rf <- confusionMatrix(rf_preds, as.factor(test_set$Survived), positive = "1")
+plot_custom_cm(cm_rf, "Random Forest")
+
+# --- Step 4: Visualizing with Fourfold Plot (Standard Labeling) ---
+# This provides the visual representation you can include as a figure
+par(mfrow=c(1,2))
+fourfoldplot(cm_logistic$table, color = c("#CC6666", "#99CC99"), 
+             conf.level = 0, margin = 1, main = "Logistic Regression (TN/FP/FN/TP)")
+fourfoldplot(cm_rf$table, color = c("#CC6666", "#99CC99"), 
+             conf.level = 0, margin = 1, main = "Random Forest (TN/FP/FN/TP)")
+```
+
+```{r}
+library(ggplot2)
+library(broom) # Helps clean up model outputs
+
+# 1. Extract the coefficients and their significance (z-values)
+log_importance <- tidy(log_model) %>%
+  filter(term != "(Intercept)") %>% # Remove the intercept for better visualization
+  mutate(Importance = abs(statistic)) # Use the absolute value of the z-statistic
+
+# 2. Create the plot
+ggplot(log_importance, aes(x = reorder(term, Importance), y = Importance)) +
+  geom_bar(stat = "identity", fill = "indianred") +
+  coord_flip() +
+  labs(
+    title = "Feature Importance (Logistic Regression)",
+    subtitle = "Ranked by absolute Z-statistic (Significance)",
+    x = "Features",
+    y = "Importance (Absolute Z-value)"
+  ) +
+  theme_minimal()
+```
+
