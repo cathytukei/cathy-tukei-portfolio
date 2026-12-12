@@ -2,6 +2,8 @@
 
 **MSc Applied Data Science — Interactive Data Visualization Module (2026)**
 
+https://github.com/cathytukei/cathy-tukei-portfolio.git
+
 ## Overview
 An interactive, browser-based visual analytics dashboard built with **D3.js** to help credit risk managers, loan approval officers, and financial analysts explore lending patterns and demographic risk across the **Statlog German Credit dataset** ($N = 1,000$ loan applicants)[cite: 12, 15]. Developed iteratively across **13 Agile/Scrum sprints** (`PB-01` to `PB-21`), the solution combines a Python preprocessing pipeline (`german.data` $\rightarrow$ `german_data.json`), static Excel prototyping, and coordinated multi-view D3.js visualisations[cite: 12, 15, 16, 17, 18, 19, 20].
 
