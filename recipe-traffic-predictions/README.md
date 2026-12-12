@@ -3,23 +3,23 @@
 **DataCamp Certified Data Scientist Practical Exam Submission (2025)**
 
 ## Overview
-A commercial binary classification pipeline developed in **Python** (`pandas`, `numpy`, `scikit-learn`, `imbalanced-learn`, `matplotlib`, `seaborn`) to predict whether published recipes ($N = 947$) will generate **High** or **Low** website traffic. Aligned with a strict **80% Precision business KPI** to minimize homepage "false alarms" (low-traffic recipes promoted as high-traffic), the solution benchmarks **Logistic Regression** against a **Random Forest** classifier.
+A commercial binary classification pipeline developed in **Python** (`pandas`, `numpy`, `scikit-learn`, `imbalanced-learn`, `matplotlib`, `seaborn`) to predict whether published recipes (N = 947) will generate **High** or **Low** website traffic. Aligned with a strict **80% Precision business KPI** to minimize homepage "false alarms" (low-traffic recipes promoted as high-traffic), the solution benchmarks **Logistic Regression** against a **Random Forest** classifier.
 
 ---
 
 ## Data Validation & Preprocessing Pipeline
-* **Schema & Missing-Value Audit ($947 \times 8$):** Imputed 52 missing nutritional records (`calories`, `carbohydrate`, `sugar`, `protein`) with column medians to protect against right-skewed outliers.
+* **Schema & Missing-Value Audit (947 × 8):** Imputed 52 missing nutritional records (`calories`, `carbohydrate`, `sugar`, `protein`) with column medians to protect against right-skewed outliers.
 * **Domain Standardization:** Consolidated `Chicken Breast` into `Chicken` to align the expected 10 recipe categories, stripped text annotations (`"as a snack"`) from `servings` to cast as clean integers (`1, 2, 4, 6`), and encoded 373 `NaN` traffic entries as `Low` alongside 574 `High` traffic recipes.
 * **Leak-Free Modeling Workflow:** Applied stratified train/test partitioning, fitted `np.log1p` transformations and `StandardScaler` exclusively on training folds before transforming test data, one-hot encoded `category`, and applied **SMOTE** oversampling on the training set to address class imbalance.
 
 ---
 
 ## Model Evaluation & Business KPI Results
-Evaluated against the business requirement of **$\ge 80\%$ Precision (High-Traffic Hit Rate)** on the holdout test set:
+Evaluated against the business requirement of **≥ 80% Precision (High-Traffic Hit Rate)** on the holdout test set:
 
 | Metric | Logistic Regression (Selected) | Random Forest |
 | :--- | :---: | :---: |
-| **Precision / High-Traffic Hit Rate (Target $\ge 80\%$)** | **81.8%** (`82%`) | 76.1% (`76%`) |
+| **Precision / High-Traffic Hit Rate (Target ≥ 80%)** | **81.8%** (`82%`) | 76.1% (`76%`) |
 | **Overall Accuracy** | **73.0%** | 71.0% |
 | **Recall (Sensitivity — High Class)** | 70.0% | **75.0%** |
 | **F1-Score (High Class)** | **0.76** | 0.75 |
