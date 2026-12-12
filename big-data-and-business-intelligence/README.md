@@ -32,4 +32,4 @@ An end-to-end **Power BI** Business Intelligence solution analyzing **101,766 ho
 ## Repository Contents
 * [`diabetes-readmission-dashboard.pbix`](./diabetes-readmission-dashboard.pbix) — Interactive Power BI report file containing the Power Query ETL steps, Star Schema relationships, Decomposition Tree, and KPI visuals (3.7 MB).
 * [`technical-and-executive-report.pdf`](./technical-and-executive-report.pdf) — Combined Technical Implementation Report (ETL, ICD-9 mapping, Star Schema architecture) and Executive BI Summary (readmission drivers and clinical recommendations).
-* [`diabetic_data.csv`](./diabetic_data.csv) — Source 130-US Hospitals Diabetes encounter dataset ($101,766 \times 50$, 18 MB).
+* [`diabetic_data.csv`](./diabetic_data.csv) — Source 130-US Hospitals Diabetes encounter dataset (101,766 × 50, 18 MB).
