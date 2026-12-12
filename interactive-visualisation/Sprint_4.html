@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <title>German Credit Risk Dashboard - Sprint 4</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #eef2f3;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .dashboard-container {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .bar {
+            fill: steelblue;
+        }
+
+        .dot {
+            opacity: 0.7;
+        }
+
+        .axis-label {
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .legend-text {
+            font-size: 12px;
+            fill: #333;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>German Credit Risk Dashboard</h1>
+    <p>Colour Code Credit Risk Categories | Sprint 4</p>
+
+    <div class="dashboard-container">
+
+        <div class="chart-card">
+            <h2>Purpose of Loan vs Count</h2>
+            <div id="bar-chart"></div>
+        </div>
+
+        <div class="chart-card">
+            <h2>Age vs Credit Amount by Credit Risk</h2>
+            <div id="scatter-plot"></div>
+        </div>
+
+    </div>
+
+<script>
+
+    /* ---------------- GLOBAL SETTINGS ---------------- */
+
+    const margin = {
+        top: 30,
+        right: 30,
+        bottom: 90,
+        left: 70
+    };
+
+    const width = 550 - margin.left - margin.right;
+    const height = 400 - margin.top - margin.bottom;
+
+
+    /* ---------------- COLOUR SCALE FOR CREDIT RISK ---------------- */
+
+    // Assigns a different colour to each credit risk category
+    const riskColour = d3.scaleOrdinal()
+        .domain(["Good", "Bad"])
+        .range(["green", "red"]);
+
+
+    /* ---------------- LOAD JSON DATA ---------------- */
+
+    d3.json("german_data.json").then(data => {
+
+        data.forEach(d => {
+            d.age = +d.age;
+            d.credit_amount = +d.credit_amount;
+        });
+
+        drawBarChart(data);
+        drawScatterPlot(data);
+
+    });
+
+
+    /* =========================================================
+       BAR CHART FUNCTION
+       Purpose of Loan vs Count
+    ========================================================= */
+
+    function drawBarChart(data) {
+
+        const counts = d3.rollup(
+            data,
+            v => v.length,
+            d => d.purpose
+        );
+
+        const processedData = Array.from(
+            counts,
+            ([purpose, count]) => ({
+                purpose,
+                count
+            })
+        );
+
+        const svg = d3.select("#bar-chart")
+            .append("svg")
+            .attr(
+                "width",
+                width + margin.left + margin.right
+            )
+            .attr(
+                "height",
+                height + margin.top + margin.bottom
+            )
+            .append("g")
+            .attr(
+                "transform",
+                `translate(${margin.left},${margin.top})`
+            );
+
+        const x = d3.scaleBand()
+            .domain(processedData.map(d => d.purpose))
+            .range([0, width])
+            .padding(0.3);
+
+        const y = d3.scaleLinear()
+            .domain([
+                0,
+                d3.max(processedData, d => d.count)
+            ])
+            .nice()
+            .range([height, 0]);
+
+        svg.append("g")
+            .attr(
+                "transform",
+                `translate(0,${height})`
+            )
+            .call(d3.axisBottom(x))
+            .selectAll("text")
+            .attr("transform", "translate(-10,5)rotate(-35)")
+            .style("text-anchor", "end");
+
+        svg.append("g")
+            .call(d3.axisLeft(y));
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("x", width / 2)
+            .attr("y", height + 75)
+            .attr("text-anchor", "middle")
+            .text("Purpose of Loan");
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("transform", "rotate(-90)")
+            .attr("x", -height / 2)
+            .attr("y", -50)
+            .attr("text-anchor", "middle")
+            .text("Number of Applicants");
+
+        svg.selectAll(".bar")
+            .data(processedData)
+            .enter()
+            .append("rect")
+            .attr("class", "bar")
+            .attr("x", d => x(d.purpose))
+            .attr("y", d => y(d.count))
+            .attr("width", x.bandwidth())
+            .attr("height", d => height - y(d.count));
+    }
+
+
+
+    /* =========================================================
+       SCATTER PLOT FUNCTION
+       Age vs Credit Amount
+    ========================================================= */
+
+    function drawScatterPlot(data) {
+
+        const svg = d3.select("#scatter-plot")
+            .append("svg")
+            .attr(
+                "width",
+                width + margin.left + margin.right
+            )
+            .attr(
+                "height",
+                height + margin.top + margin.bottom
+            )
+            .append("g")
+            .attr(
+                "transform",
+                `translate(${margin.left},${margin.top})`
+            );
+
+        const x = d3.scaleLinear()
+            .domain([
+                d3.min(data, d => d.age) - 5,
+                d3.max(data, d => d.age) + 5
+            ])
+            .range([0, width]);
+
+        const y = d3.scaleLinear()
+            .domain([
+                0,
+                d3.max(data, d => d.credit_amount) + 1000
+            ])
+            .range([height, 0]);
+
+        svg.append("g")
+            .attr(
+                "transform",
+                `translate(0,${height})`
+            )
+            .call(d3.axisBottom(x));
+
+        svg.append("g")
+            .call(d3.axisLeft(y));
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("x", width / 2)
+            .attr("y", height + 45)
+            .attr("text-anchor", "middle")
+            .text("Age (Years)");
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("transform", "rotate(-90)")
+            .attr("x", -height / 2)
+            .attr("y", -55)
+            .attr("text-anchor", "middle")
+            .text("Credit Amount (DM)");
+
+        /* ---------------- DRAW SCATTER POINTS WITH RISK COLOUR ---------------- */
+
+        svg.selectAll(".dot")
+            .data(data)
+            .enter()
+            .append("circle")
+            .attr("class", "dot")
+            .attr("cx", d => x(d.age))
+            .attr("cy", d => y(d.credit_amount))
+            .attr("r", 4)
+
+            // Colour points by credit risk
+            .attr("fill", d => riskColour(d.risk));
+
+
+        /* ---------------- ADD LEGEND ---------------- */
+
+        const legendData = ["Good", "Bad"];
+
+        const legend = svg.selectAll(".legend")
+            .data(legendData)
+            .enter()
+            .append("g")
+            .attr("class", "legend")
+            .attr("transform", (d, i) => `translate(${width - 90}, ${i * 22})`);
+
+        // Legend colour boxes
+        legend.append("rect")
+            .attr("width", 14)
+            .attr("height", 14)
+            .attr("fill", d => riskColour(d));
+
+        // Legend text labels
+        legend.append("text")
+            .attr("class", "legend-text")
+            .attr("x", 20)
+            .attr("y", 12)
+            .text(d => d + " Credit");
+    }
+
+</script>
+
+</body>
+</html>

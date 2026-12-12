@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <title>German Credit Risk Dashboard - Sprint 9</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #eef2f3;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .dashboard-container {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .stack-segment {
+            cursor: pointer;
+        }
+
+        .dot {
+            opacity: 0.7;
+        }
+
+        .axis-label {
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .legend-text {
+            font-size: 12px;
+            fill: #333;
+        }
+
+        .tooltip {
+            position: absolute;
+            text-align: left;
+            padding: 10px;
+            font-size: 12px;
+            background: rgba(44, 62, 80, 0.9);
+            color: white;
+            border-radius: 6px;
+            pointer-events: none;
+            opacity: 0;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>German Credit Risk Dashboard</h1>
+    <p>Regression Trend Line Added to Scatter Plot | Sprint 9</p>
+
+    <div class="dashboard-container">
+
+        <div class="chart-card">
+            <h2>Loan Purpose by Credit Risk</h2>
+            <div id="bar-chart"></div>
+        </div>
+
+        <div class="chart-card">
+            <h2>Age vs Credit Amount by Credit Risk</h2>
+            <div id="scatter-plot"></div>
+        </div>
+
+    </div>
+
+<script>
+
+    const margin = {
+        top: 30,
+        right: 30,
+        bottom: 100,
+        left: 70
+    };
+
+    const width = 550 - margin.left - margin.right;
+    const height = 400 - margin.top - margin.bottom;
+
+    const riskColour = d3.scaleOrdinal()
+        .domain(["Good", "Bad"])
+        .range(["green", "red"]);
+
+    const tooltip = d3.select("body")
+        .append("div")
+        .attr("class", "tooltip");
+
+    d3.json("german_data.json").then(data => {
+
+        data.forEach(d => {
+            d.age = +d.age;
+            d.credit_amount = +d.credit_amount;
+        });
+
+        drawStackedBarChart(data);
+        drawScatterPlot(data);
+
+    });
+
+    function drawStackedBarChart(data) {
+
+        const riskTypes = ["Good", "Bad"];
+
+        const groupedData = Array.from(
+            d3.group(data, d => d.purpose),
+            ([purpose, records]) => {
+
+                const row = {
+                    purpose: purpose
+                };
+
+                riskTypes.forEach(risk => {
+                    row[risk] = records.filter(d => d.risk === risk).length;
+                });
+
+                return row;
+            }
+        );
+
+        const stack = d3.stack()
+            .keys(riskTypes);
+
+        const stackedData = stack(groupedData);
+
+        const svg = d3.select("#bar-chart")
+            .append("svg")
+            .attr("width", width + margin.left + margin.right)
+            .attr("height", height + margin.top + margin.bottom)
+            .append("g")
+            .attr(
+                "transform",
+                `translate(${margin.left},${margin.top})`
+            );
+
+        const x = d3.scaleBand()
+            .domain(groupedData.map(d => d.purpose))
+            .range([0, width])
+            .padding(0.3);
+
+        const y = d3.scaleLinear()
+            .domain([
+                0,
+                d3.max(groupedData, d => d.Good + d.Bad)
+            ])
+            .nice()
+            .range([height, 0]);
+
+        svg.append("g")
+            .attr(
+                "transform",
+                `translate(0,${height})`
+            )
+            .call(d3.axisBottom(x))
+            .selectAll("text")
+            .attr("transform", "translate(-10,5)rotate(-35)")
+            .style("text-anchor", "end");
+
+        svg.append("g")
+            .call(d3.axisLeft(y));
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("x", width / 2)
+            .attr("y", height + 85)
+            .attr("text-anchor", "middle")
+            .text("Purpose of Loan");
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("transform", "rotate(-90)")
+            .attr("x", -height / 2)
+            .attr("y", -50)
+            .attr("text-anchor", "middle")
+            .text("Number of Applicants");
+
+        svg.selectAll("g.layer")
+            .data(stackedData)
+            .enter()
+            .append("g")
+            .attr("fill", d => riskColour(d.key))
+            .selectAll("rect")
+            .data(d => d.map(item => {
+                item.risk = d.key;
+                return item;
+            }))
+            .enter()
+            .append("rect")
+            .attr("class", "stack-segment")
+            .attr("x", d => x(d.data.purpose))
+            .attr("y", d => y(d[1]))
+            .attr("width", x.bandwidth())
+            .attr("height", d => y(d[0]) - y(d[1]))
+
+            .on("mouseover", function(event, d) {
+
+                d3.select(this)
+                    .style("stroke", "black")
+                    .style("stroke-width", 2)
+                    .style("opacity", 1);
+
+                d3.selectAll(".stack-segment")
+                    .filter(function() {
+                        return this !== event.currentTarget;
+                    })
+                    .style("opacity", 0.35);
+
+                d3.selectAll(".dot")
+                    .style("opacity", point =>
+                        point.purpose === d.data.purpose && point.risk === d.risk
+                            ? 1
+                            : 0.1
+                    )
+                    .attr("r", point =>
+                        point.purpose === d.data.purpose && point.risk === d.risk
+                            ? 7
+                            : 4
+                    );
+
+                tooltip
+                    .style("opacity", 1)
+                    .html(`
+                        <strong>Purpose:</strong> ${d.data.purpose}<br>
+                        <strong>Risk:</strong> ${d.risk}<br>
+                        <strong>Count:</strong> ${d.data[d.risk]}
+                    `);
+            })
+
+            .on("mousemove", function(event) {
+                tooltip
+                    .style("left", (event.pageX + 15) + "px")
+                    .style("top", (event.pageY - 25) + "px");
+            })
+
+            .on("mouseout", function() {
+
+                d3.select(this)
+                    .style("stroke", "none");
+
+                d3.selectAll(".stack-segment")
+                    .style("opacity", 1);
+
+                d3.selectAll(".dot")
+                    .style("opacity", 0.7)
+                    .attr("r", 4);
+
+                tooltip.style("opacity", 0);
+            });
+
+        const legend = svg.selectAll(".legend")
+            .data(riskTypes)
+            .enter()
+            .append("g")
+            .attr("class", "legend")
+            .attr("transform", (d, i) => `translate(${width - 90}, ${i * 22})`);
+
+        legend.append("rect")
+            .attr("width", 14)
+            .attr("height", 14)
+            .attr("fill", d => riskColour(d));
+
+        legend.append("text")
+            .attr("class", "legend-text")
+            .attr("x", 20)
+            .attr("y", 12)
+            .text(d => d + " Credit");
+    }
+
+
+    function drawScatterPlot(data) {
+
+        const svg = d3.select("#scatter-plot")
+            .append("svg")
+            .attr("width", width + margin.left + margin.right)
+            .attr("height", height + margin.top + margin.bottom)
+            .append("g")
+            .attr(
+                "transform",
+                `translate(${margin.left},${margin.top})`
+            );
+
+        const x = d3.scaleLinear()
+            .domain([
+                d3.min(data, d => d.age) - 5,
+                d3.max(data, d => d.age) + 5
+            ])
+            .range([0, width]);
+
+        const y = d3.scaleLinear()
+            .domain([
+                0,
+                d3.max(data, d => d.credit_amount) + 1000
+            ])
+            .range([height, 0]);
+
+        svg.append("g")
+            .attr(
+                "transform",
+                `translate(0,${height})`
+            )
+            .call(d3.axisBottom(x));
+
+        svg.append("g")
+            .call(d3.axisLeft(y));
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("x", width / 2)
+            .attr("y", height + 45)
+            .attr("text-anchor", "middle")
+            .text("Age (Years)");
+
+        svg.append("text")
+            .attr("class", "axis-label")
+            .attr("transform", "rotate(-90)")
+            .attr("x", -height / 2)
+            .attr("y", -55)
+            .attr("text-anchor", "middle")
+            .text("Credit Amount (DM)");
+
+        /* ---------------- DRAW SCATTER POINTS ---------------- */
+
+        svg.selectAll(".dot")
+            .data(data)
+            .enter()
+            .append("circle")
+            .attr("class", "dot")
+            .attr("cx", d => x(d.age))
+            .attr("cy", d => y(d.credit_amount))
+            .attr("r", 4)
+            .attr("fill", d => riskColour(d.risk))
+
+            .on("mouseover", function(event, d) {
+
+                d3.select(this)
+                    .attr("r", 7)
+                    .style("opacity", 1)
+                    .style("stroke", "black")
+                    .style("stroke-width", 1.5);
+
+                tooltip
+                    .style("opacity", 1)
+                    .html(`
+                        <strong>Age:</strong> ${d.age}<br>
+                        <strong>Credit Amount:</strong> ${d.credit_amount} DM<br>
+                        <strong>Risk:</strong> ${d.risk}<br>
+                        <strong>Purpose:</strong> ${d.purpose}
+                    `);
+            })
+
+            .on("mousemove", function(event) {
+
+                tooltip
+                    .style("left", (event.pageX + 15) + "px")
+                    .style("top", (event.pageY - 25) + "px");
+            })
+
+            .on("mouseout", function() {
+
+                d3.select(this)
+                    .attr("r", 4)
+                    .style("opacity", 0.7)
+                    .style("stroke", "none");
+
+                tooltip.style("opacity", 0);
+            });
+
+
+        /* =========================================================
+           TREND LINE
+           Shows the overall relationship between age and credit amount
+        ========================================================= */
+
+        const xMean = d3.mean(data, d => d.age);
+        const yMean = d3.mean(data, d => d.credit_amount);
+
+        const numerator = d3.sum(data, d =>
+            (d.age - xMean) * (d.credit_amount - yMean)
+        );
+
+        const denominator = d3.sum(data, d =>
+            Math.pow(d.age - xMean, 2)
+        );
+
+        const slope = numerator / denominator;
+        const intercept = yMean - slope * xMean;
+
+        const xMin = d3.min(data, d => d.age);
+        const xMax = d3.max(data, d => d.age);
+
+        const yMin = slope * xMin + intercept;
+        const yMax = slope * xMax + intercept;
+
+        svg.append("line")
+            .attr("x1", x(xMin))
+            .attr("y1", y(yMin))
+            .attr("x2", x(xMax))
+            .attr("y2", y(yMax))
+            .attr("stroke", "blue")
+            .attr("stroke-width", 3)
+            .attr("stroke-dasharray", "6,4");
+
+
+        const legendData = ["Good", "Bad"];
+
+        const legend = svg.selectAll(".legend")
+            .data(legendData)
+            .enter()
+            .append("g")
+            .attr("class", "legend")
+            .attr("transform", (d, i) => `translate(${width - 90}, ${i * 22})`);
+
+        legend.append("rect")
+            .attr("width", 14)
+            .attr("height", 14)
+            .attr("fill", d => riskColour(d));
+
+        legend.append("text")
+            .attr("class", "legend-text")
+            .attr("x", 20)
+            .attr("y", 12)
+            .text(d => d + " Credit");
+    }
+
+</script>
+
+</body>
+</html>
