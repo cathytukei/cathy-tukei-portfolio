@@ -3,15 +3,15 @@
 **MSc Applied Data Science — Software for Digital Innovation Module (2026)**
 
 ## Overview
-A modular, command-line Python data engineering and visual analytics application that ingests historical meteorological records from the **Open-Meteo Web API**, persists relational data in **SQLite3**, and generates **10 multi-series climate visualizations** with **Matplotlib**. Engineered around object-oriented encapsulation, defensive SQL security, and functional chart generation, the application demonstrates production software fundamentals for analytical pipelines.
+A modular, command-line **Python** data engineering and visual analytics application that ingests historical meteorological records from the **Open-Meteo Web API**, persists relational data in **SQLite3**, and generates 10 multi-series climate visualizations with **Matplotlib**. Engineered around object-oriented encapsulation, defensive SQL security, and functional chart generation, the application demonstrates production software fundamentals for analytical pipelines.
 
 ---
 
 ## System Architecture & Engineering Design
-* **CLI Orchestration ([`main.py`](./main.py)):** Built with Python's `argparse` module to provide structured command-line execution modes (e.g., querying/reporting vs. live API ingestion).
-* **Object-Oriented Database Layer ([`weather_data.py`](./weather_data.py)):** Encapsulates all SQLite3 operations inside a `WeatherDatabase` class implementing Python's **Context Manager protocol** (`__enter__` / `__exit__`) for deterministic connection cleanup, paired with `sqlite3.Row` dictionary-style column access and **parameterized queries** (`?` placeholders) to prevent SQL injection.
-* **Automated REST API Ingestion ([`api_updater.py`](./api_updater.py)):** Fetches historical weather observations from the **Open-Meteo API** via `requests`, validates JSON response schemas, batches records using native lists and immutable `(latitude, longitude)` tuples, and commits updates into [`CIS4044-N-SDI-OPENMETEO-PARTIAL.db`](./CIS4044-N-SDI-OPENMETEO-PARTIAL.db).
-* **Functional Visualization Engine ([`chart_generator.py`](./chart_generator.py)):** Generates **10 distinct climate visualizations** via a reusable DRY functional pipeline accepting structured dictionary contracts from the database layer.
+* **CLI Orchestration (`main.py`):** Built with Python's `argparse` module to provide structured command-line execution modes (e.g., querying/reporting vs. live API ingestion).
+* **Object-Oriented Database Layer (`weather_data.py`):** Encapsulates all SQLite3 operations inside a `WeatherDatabase` class implementing Python's Context Manager protocol (`__enter__` / `__exit__`) for deterministic connection cleanup, paired with `sqlite3.Row` dictionary-style column access and parameterized queries (`?` placeholders) to prevent SQL injection.
+* **Automated REST API Ingestion (`api_updater.py`):** Fetches historical weather observations from the Open-Meteo API via `requests`, validates JSON response schemas, batches records using native lists and immutable `(latitude, longitude)` tuples, and commits updates into `CIS4044-N-SDI-OPENMETEO-PARTIAL.db`.
+* **Functional Visualization Engine (`chart_generator.py`):** Generates 10 distinct climate visualizations via a reusable DRY functional pipeline accepting structured dictionary contracts from the database layer.
 
 ---
 
@@ -34,5 +34,5 @@ A modular, command-line Python data engineering and visual analytics application
 * [`api_updater.py`](./api_updater.py) — Open-Meteo REST API ingestion and batch database persistence module.
 * [`chart_generator.py`](./chart_generator.py) — Functional Matplotlib visualization suite generating 10 analytical charts.
 * [`CIS4044-N-SDI-OPENMETEO-PARTIAL.db`](./CIS4044-N-SDI-OPENMETEO-PARTIAL.db) — SQLite3 relational weather database (1.7 MB).
-* [`technical-evaluation-report.pdf`](./technical-evaluation-report.docx) — Critical software engineering evaluation covering OOP architecture, OWASP SQL injection defense, API reliability, and scalability trade-offs.
+* [`technical-evaluation-report.pdf`](./technical-evaluation-report.pdf) — Critical software engineering evaluation covering OOP architecture, OWASP SQL injection defense, API reliability, and scalability trade-offs.
 * [`project-notes.md`](./project-notes.md) — CLI usage instructions and module setup documentation.
