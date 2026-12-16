@@ -24,5 +24,5 @@ Applied Data Scientist proficient in machine learning, explainable AI (XAI), alg
 ## Core Technical Competencies
 * **Machine Learning & Explainable AI:** Supervised classification & ensemble methods (XGBoost, Random Forest, SVM, Logistic Regression), hyperparameter tuning, bootstrap uncertainty estimation, SHAP, Anchor, fairness & bias auditing.
 * **Programming & Data Engineering:** Python (`pandas`, `NumPy`, `scikit-learn`, `Matplotlib`, `Seaborn`), R (`tidyverse`, R Markdown), SQL / SQLite3, REST API ingestion, Git.
-* **Business Intelligence & Visualization:** Power BI (DAX, Power Query, Star Schema modeling), D3.js, Tableau.
+* **Business Intelligence & Visualization:** Power BI (DAX, Power Query, Star Schema modeling), Microsoft BI Architecture Concepts (SSIS ETL workflows, SSAS Tabular/DAX modeling, SSRS structured reporting), D3.js, Tableau.
 * **Research & Analytical Rigor:** Experimental design, statistical inference, monitoring & evaluation (M&E), technical & executive reporting.
