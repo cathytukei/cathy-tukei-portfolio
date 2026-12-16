@@ -15,6 +15,15 @@ An end-to-end **Power BI** Business Intelligence solution analyzing **101,766 ho
 
 ---
 
+## Enterprise Microsoft BI Stack Alignment (SSIS / SSAS / SSRS)
+While implemented in Power BI Desktop, this solution is architected using the same dimensional design patterns as the enterprise Microsoft SQL Server Business Intelligence stack:
+
+* **Data Integration & ETL (SSIS Equivalent):** Automated multi-step ingestion, ICD-9 diagnostic grouping, and data cleansing implemented in Power Query (M), structured for reproducible batch ETL staging workflows.
+* **Semantic & Analytical Modeling (SSAS Equivalent):** Star Schema dimensional modeling (`Fact_Table` linked to conformed clinical and demographic dimension tables) paired with DAX calculated measures, mirroring **SSAS Tabular** semantic layer design.
+* **Operational & Executive Reporting (SSRS Equivalent):** Parameterized drill-down visuals and standardized clinical/operational summary reports designed for non-technical healthcare stakeholders.
+
+---
+
 ## Key Analytical Findings & Clinical Recommendations
 * **Overall 30-Day Readmission Baseline:** Identified an **11.16%** overall 30-day readmission rate across encounters, evenly balanced across female (**11.24%**) and male (**11.06%**) patients.
 * **Primary Drivers via Decomposition Tree:** Diagnosis category emerged as a stronger predictor of readmission than patient demographics alone, with complex/heterogeneous cases (`Other/Unknown`) exhibiting the highest readmission rate (**16.11%**), followed by `Circulatory` (**11.76%**) and `Diabetes` (**11.04%**).
@@ -25,6 +34,7 @@ An end-to-end **Power BI** Business Intelligence solution analyzing **101,766 ho
 
 ## Tech Stack
 * **BI & Data Modeling:** Microsoft Power BI Desktop, Power Query (M), Star Schema Dimensional Modeling, DAX
+* **Enterprise BI Architecture Concepts:** SQL Server Integration Services (SSIS), SQL Server Analysis Services (SSAS Tabular), SQL Server Reporting Services (SSRS)
 * **Domain Standards:** ICD-9 Clinical Diagnosis Taxonomy
 
 ---
